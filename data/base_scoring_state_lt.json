@@ -1,22 +1,22 @@
 {
-  "good_short": 0.36314405575649894,
-  "good_long": 0.38565490467628805,
-  "bad_short": 0.6796951293581496,
-  "bad_long": 0.5392527493793989,
-  "prev_signal": "SHORT",
-  "last_scored_window_end": 65199599,
+  "good_short": 0.4828930069695624,
+  "good_long": 0.4307267538116247,
+  "bad_short": 0.4599618911697687,
+  "bad_long": 0.4687052387000364,
+  "prev_signal": "HOLD",
+  "last_scored_window_end": 65221199,
   "last_base_snapshot_lt": {
     "composite": null,
     "is_mature": false,
     "classified": 13,
     "good_buyers": 0,
     "good_sellers": 0,
-    "bad_buyers": 2,
+    "bad_buyers": 0,
     "bad_sellers": 0,
     "good_buy_weight": 0.0,
     "good_sell_weight": 0.0,
-    "bad_buy_weight": 149.83233179522352,
+    "bad_buy_weight": 0.0,
     "bad_sell_weight": 0.0
   },
-  "updated_at_utc": "2026-12-02T17:03:47.145952+00:00"
+  "updated_at_utc": "2026-12-02T18:11:53.798163+00:00"
 }
