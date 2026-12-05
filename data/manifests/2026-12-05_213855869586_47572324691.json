@@ -1,0 +1,142 @@
+{
+  "run_id": "47572324691",
+  "trigger": "workflow_run",
+  "commit_sha": "bb406e7f86f331a34f75f1ed5f8968eb85f45f36",
+  "started_at_utc": "2026-12-05T21:38:55.869586+00:00",
+  "finished_at_utc": "2026-12-05T21:41:38.403806+00:00",
+  "duration_s": 162.5,
+  "mainnet": {
+    "enabled": true,
+    "from_block": 26566470,
+    "to_block": 26566726,
+    "new_trades": 1163,
+    "capped": false
+  },
+  "base": {
+    "enabled": true,
+    "from_block": 66576454,
+    "to_block": 66580453,
+    "new_trades": 210,
+    "capped": true,
+    "fast_forward": {
+      "from_block": 66564980,
+      "to_block": 66576453,
+      "skipped_blocks": 11474,
+      "lag_blocks_before": 17474
+    }
+  },
+  "hyperliquid": {
+    "enabled": true,
+    "new_trades": 9562
+  },
+  "config_snapshot": {
+    "base_max_new_blocks_per_run": 4000,
+    "base_max_lag_blocks": 10800,
+    "base_fastforward_keep_blocks": 6000,
+    "max_new_blocks_per_run": 20000,
+    "backfill_blocks": 42500,
+    "perp_weight": 0.5,
+    "derivs_backfill_days": 120,
+    "market_backfill_days": 200
+  },
+  "warnings": [
+    "base: przeskok zaleglosci - pominieto bloki 66564980-66576453 (11474 blokow)"
+  ],
+  "lake_objects": [
+    {
+      "source": "hyperliquid",
+      "key": "trades/source=hyperliquid/date=2026-12-05/part-47572324691.parquet",
+      "rows": 9562
+    },
+    {
+      "source": "uniswap_mainnet",
+      "key": "trades/source=uniswap_mainnet/date=2026-12-05/part-47572324691.parquet",
+      "rows": 1163
+    },
+    {
+      "source": "base",
+      "key": "trades/source=base/date=2026-12-05/part-47572324691.parquet",
+      "rows": 210
+    }
+  ],
+  "derivs": {
+    "enabled": true,
+    "funding_new": 1,
+    "funding_total": 3398,
+    "snapshot_added": true,
+    "snapshot_total": 641,
+    "errors": [],
+    "candles_filled": 0
+  },
+  "market": {
+    "enabled": true,
+    "errors": [],
+    "BTC": {
+      "new": 1,
+      "total": 5280
+    },
+    "ETH": {
+      "new": 1,
+      "total": 5280
+    }
+  },
+  "stables": {
+    "enabled": true,
+    "errors": [],
+    "new": 2894,
+    "total": 400,
+    "last": {
+      "change7d_pct": -0.549,
+      "signal": "SHORT"
+    }
+  },
+  "options": {
+    "enabled": true,
+    "errors": [],
+    "dvol_new": 1,
+    "snapshot_added": true,
+    "dvol_total": 5279,
+    "snapshot_total": 592,
+    "last": {
+      "dvol": 107.32,
+      "skew": 11.34,
+      "put_call_oi": 0.575
+    }
+  },
+  "ts_repair": {
+    "missing_before": 0,
+    "fetched": 0,
+    "still_missing": 0,
+    "estimated": 0
+  },
+  "market_fill": 0,
+  "perp_flow": {
+    "taker_imbalance_24h": -0.0562,
+    "oi_price_state": "LONG_EXIT",
+    "forced_close": null
+  },
+  "wallet_timing": {
+    "skilled": 297,
+    "skilled_net7d": -2076.55,
+    "unskilled_net7d": -6253.2
+  },
+  "trend_fill": 0,
+  "race": {
+    "trend14": 34.73,
+    "hydra": -5.58,
+    "eth": -30.86,
+    "btc14": 32.33,
+    "ethbtc14": 33.72,
+    "hybrid": -23.24,
+    "pullback": 29.85,
+    "skilled7": 25.32,
+    "antiweak7": -3.5,
+    "taker24": -6.53,
+    "trendoi": 21.4,
+    "stables7": 37.86,
+    "trendstables": 36.58,
+    "trendcalm": 5.91,
+    "optskew": 37.86,
+    "vote": 37.58
+  }
+}
