@@ -1,22 +1,22 @@
 {
-  "good_short": 0.47412164802752477,
-  "good_long": 0.5049317229398574,
-  "bad_short": 0.0992528283952652,
-  "bad_long": 0.24249623722094538,
+  "good_short": 0.7435304120068812,
+  "good_long": 0.5804540738208448,
+  "bad_short": 0.3998132070988163,
+  "bad_long": 0.31563340061381295,
   "prev_signal": "LONG",
-  "last_scored_window_end": 66227399,
+  "last_scored_window_end": 66241799,
   "last_base_snapshot_lt": {
-    "composite": 0.5060865624917157,
+    "composite": 0.4761275415115808,
     "is_mature": true,
-    "classified": 22,
-    "good_buyers": 0,
+    "classified": 23,
+    "good_buyers": 1,
     "good_sellers": 0,
     "bad_buyers": 0,
-    "bad_sellers": 1,
-    "good_buy_weight": 0.0,
+    "bad_sellers": 0,
+    "good_buy_weight": 83.74018073183267,
     "good_sell_weight": 0.0,
     "bad_buy_weight": 0.0,
-    "bad_sell_weight": 33.10167171005114
+    "bad_sell_weight": 0.0
   },
-  "updated_at_utc": "2026-12-05T02:07:05.428731+00:00"
+  "updated_at_utc": "2026-12-05T02:58:13.051230+00:00"
 }
