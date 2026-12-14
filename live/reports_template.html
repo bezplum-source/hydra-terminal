@@ -163,7 +163,7 @@ function entryHtml(e, open) {
     (e.track ? '<div class="line">' + esc(e.track) + '</div>' : '') +
     '<div class="facts">' + facts.map((f) => '<div class="fact">' + f[0] + '<b class="' + (f[2] || '') + '">' + f[1] + '</b></div>').join('') + '</div>' +
     '<div class="line">Główny sygnał <b>' + esc(e.signal) + '</b>' + (e.signalEntry ? ' od ' + usd(e.signalEntry) + ' (' + pct(e.signalPnl) + ')' : '') +
-    ' · wyścig na żywo: głosowanie <b>' + pct(race.vote) + '</b>, ETH kup i trzymaj ' + pct(race.eth) + (e.raceBest ? ', najlepsza: ' + esc(e.raceBest.name) + ' ' + pct(e.raceBest.result) : '') + '</div>' +
+    ' · wyścig na żywo: ' + (race.wvote != null ? 'głosowanie ważone <b>' + pct(race.wvote) + '</b> (od 14.12), równe ' + pct(race.vote) : 'głosowanie <b>' + pct(race.vote) + '</b>') + ', ETH kup i trzymaj ' + pct(race.eth) + (e.raceBest ? ', najlepsza: ' + esc(e.raceBest.name) + ' ' + pct(e.raceBest.result) : '') + '</div>' +
     (e.alarms && e.alarms.length ? '<div class="alarm">⚠ ' + e.alarms.map(esc).join(' · ') + '</div>' : '') +
     '<div class="src">ocena: ' + esc(e.source) + ' · ' + esc(e.time) + '</div></div></details>';
 }

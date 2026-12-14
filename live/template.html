@@ -1063,6 +1063,17 @@
   .hero-meta .hero-votes .hv { font-family: inherit; color: var(--text-secondary); }
   .hero-meta .hero-votes .hv--short { color: var(--bad-glow); }
   .hero-meta .hero-votes .hv--long { color: var(--good-glow); }
+  /* Od 14.12.2026: głosowanie ważone - waga każdej strategii (hero). */
+  .hero-weights { display: grid; grid-template-columns: minmax(0, 1fr) 44px 40px 42px; gap: 4px 8px; align-items: center; margin: 10px 0 6px; max-width: 520px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .hero-weights .hw-name { font-family: 'IBM Plex Sans', sans-serif; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hero-weights .hw-bar { height: 6px; border-radius: 3px; background: var(--bg-elevated-2); overflow: hidden; }
+  .hero-weights .hw-bar span { display: block; height: 100%; border-radius: 3px; background: var(--accent-glow); }
+  .hero-weights .hw-pct { text-align: right; color: var(--text-primary); font-family: 'IBM Plex Mono', monospace; }
+  .hero-weights .hw-pos { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--text-muted); }
+  .hero-weights .hw-pos--long { color: var(--good-glow); }
+  .hero-weights .hw-pos--short { color: var(--bad-glow); }
+  .hero-meta .hero-weights-note { display: block; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+
 </style>
 <div class="page">
 
@@ -2009,18 +2020,23 @@ function renderHero() {
   // term sygnał dalej pochodzi z samych portfeli (30 dni).
   // Od 14.11.2026 (po etapach 6-7, decyzja Jakuba) główny sygnał to głosowanie
   // wszystkich strategii z wyścigu (signalSource "vote"): większość decyduje.
-  const trendMode = CURRENT_TRACK === 'main' && latest && (latest.signalSource === 'trend14' || latest.signalSource === 'trend_wallets' || latest.signalSource === 'vote');
+  // Od 14.12.2026 (decyzja Jakuba): głosowanie WAŻONE wynikami strategii
+  // (signalSource "wvote"); zwykłe głosowanie zostaje jako punkt odniesienia.
+  const trendMode = CURRENT_TRACK === 'main' && latest && ['trend14', 'trend_wallets', 'vote', 'wvote'].includes(latest.signalSource);
   const comboMode = trendMode && latest.signalSource === 'trend_wallets';
-  const voteMode = trendMode && latest.signalSource === 'vote';
+  const wvoteMode = trendMode && latest.signalSource === 'wvote';
+  const voteMode = trendMode && (latest.signalSource === 'vote' || wvoteMode);
   const eyebrow = document.getElementById('heroEyebrow');
   const trendNote = document.getElementById('heroTrendNote');
   const walletsCaption = document.getElementById('heroWalletsCaption');
   if (trendMode) {
-    eyebrow.textContent = voteMode ? 'Aktywny sygnał · głosowanie strategii' : comboMode ? 'Aktywny sygnał · trend + portfele' : 'Aktywny sygnał · trend 14 dni';
+    eyebrow.textContent = wvoteMode ? 'Aktywny sygnał · głosowanie ważone strategii' : voteMode ? 'Aktywny sygnał · głosowanie strategii' : comboMode ? 'Aktywny sygnał · trend + portfele' : 'Aktywny sygnał · trend 14 dni';
     trendNote.style.display = 'block';
     const trendSig = (comboMode || voteMode) ? latest.signalTrend : latest.signal;
     let html = '';
-    if (voteMode && latest.votes) {
+    if (wvoteMode && latest.votes) {
+      html = heroWeightsHtml(latest);
+    } else if (voteMode && latest.votes) {
       const names = (sig) => Object.keys(latest.votes).filter((k) => latest.votes[k] === sig).map((k) => VOTE_NAMES[k] || k);
       const n = Object.keys(latest.votes).length;
       const longs = names('LONG'), shorts = names('SHORT'), holds = names('HOLD');
@@ -2060,7 +2076,9 @@ function renderHero() {
       trendNote.innerHTML = html;
     }
     walletsCaption.style.display = 'block';
-    walletsCaption.innerHTML = (voteMode
+    walletsCaption.innerHTML = (wvoteMode
+      ? 'Presja portfeli (Hydra) — jeden z głosów w głosowaniu ważonym. Sam silnik portfeli wskazuje teraz: <b>'
+      : voteMode
       ? 'Presja portfeli (Hydra) — jeden z głosów w głosowaniu. Sam silnik portfeli wskazuje teraz: <b>'
       : comboMode
       ? 'Presja portfeli (Hydra) — wyznacza moment wejścia w kierunku trendu. Sam silnik portfeli wskazuje teraz: <b>'
@@ -2079,6 +2097,38 @@ function renderHero() {
   } else {
     divNote.style.display = 'none';
   }
+}
+
+// Hero przy głosowaniu ważonym: wynik, progi, wagi i stanowisko każdej
+// strategii (DATA.race.voteWeights z live/build_site.py), obok wynik
+// zwykłego głosowania (punkt odniesienia).
+function heroWeightsHtml(latest) {
+  const vw = (DATA.race || {}).voteWeights;
+  const fmt = (v, d) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(d).replace('.', ',');
+  const sc = latest.voteScore != null ? latest.voteScore : (vw ? vw.score : null);
+  const thr = vw ? vw.threshold : 0.1;
+  let html = 'Głosowanie ważone: wynik <b>' + (sc != null ? fmt(sc, 2) : '–') + '</b> w skali od −1 do +1 — LONG powyżej ' + fmt(thr, 2) +
+    ', SHORT poniżej ' + fmt(-thr, 2) + ', pomiędzy bez zmiany pozycji.';
+  if (latest.signalVoteEq) {
+    html += ' Głosowanie równe (każdy głos = 1, punkt odniesienia): <b>' + (latest.voteShort || 0) + ' SHORT</b>, <b>' + (latest.voteLong || 0) + ' LONG</b>, ' +
+      (latest.voteHold || 0) + ' neutralnie → ' + signalLabel(latest.signalVoteEq) + '.';
+  }
+  if (vw && vw.rows && vw.rows.length) {
+    const pos = latest.votes || {};
+    html += '<span class="hero-weights">' + vw.rows.map((r) => {
+      const p = pos[r.key] || r.position || 'HOLD';
+      const cls = p === 'LONG' ? ' hw-pos--long' : p === 'SHORT' ? ' hw-pos--short' : '';
+      const title = 'od początku ' + fmt(r.resultAllPct, 1) + '%, ostatnie 30 dni ' + fmt(r.result30dPct, 1) + '%, rodzina: ' + r.familyName;
+      return '<span class="hw-name" title="' + title + '">' + (VOTE_NAMES[r.key] || r.key) + '</span>' +
+        '<span class="hw-bar"><span style="width:' + Math.min(100, r.weightPct / (vw.limits.maxPct || 20) * 100).toFixed(0) + '%"></span></span>' +
+        '<span class="hw-pct">' + r.weightPct.toFixed(1).replace('.', ',') + '%</span>' +
+        '<span class="hw-pos' + cls + '">' + (p === 'HOLD' ? 'neutr.' : p) + '</span>';
+    }).join('') + '</span>' +
+    '<span class="hero-weights-note">Waga = wynik strategii od początku Hydry i z ostatnich 30 dni (liczone raz na dobę). Limity: jedna strategia ' +
+      vw.limits.minPct + '–' + vw.limits.maxPct + '%, jedna rodzina danych najwyżej ' + vw.limits.familyMaxPct + '% (teraz: ' +
+      Object.entries(vw.families).map(([k, v]) => k + ' ' + v.toFixed(0) + '%').join(', ') + ').</span>';
+  }
+  return html;
 }
 
 // Faza "wplyw kapitalu" (2026-09-12) - jednym zdaniem, po polsku biznesowym,
@@ -2496,7 +2546,8 @@ window.addEventListener('resize', () => {
 // Main / Long term - renderowana raz przy starcie i po zmianie zakresu.
 // =====================================================================
 const RC_STRATS = [
-  { key: 'vote', name: 'Głosowanie wszystkich strategii', sub: 'główny sygnał: przewaga głosów LONG / SHORT pozostałych strategii', color: '#F5F5F7', dash: false },
+  { key: 'wvote', name: 'Głosowanie ważone (główny sygnał)', sub: 'głos każdej strategii waży tyle, ile zarobiła (od początku i w 30 dni); limity 20% / 40% na rodzinę', color: '#F5F5F7', dash: false },
+  { key: 'vote', name: 'Głosowanie równe', sub: 'punkt odniesienia: każdy głos = 1 (główny sygnał 14.11–14.12)', color: '#F5F5F7', dash: true },
   { key: 'pullback', name: 'Trend + wejście z portfelami', sub: 'kierunek z trendu, wejście z portfeli (główny sygnał do 14.11)', color: '#FF8A65', dash: false },
   { key: 'skilled7', name: 'Akumulacja portfeli z wyczuciem', sub: 'LONG, gdy przez 7 dni kupują netto (nowa definicja dobrego portfela)', color: '#68D391', dash: false },
   { key: 'antiweak7', name: 'Przeciw portfelom bez wyczucia', sub: 'SHORT, gdy przez 7 dni kupują netto', color: '#68D391', dash: true },
@@ -2505,17 +2556,16 @@ const RC_STRATS = [
   { key: 'stables7', name: 'Napływ stablecoinów', sub: 'LONG, gdy podaż stablecoinów przez 7 dni rośnie, SHORT, gdy spada', color: '#63B3ED', dash: false },
   { key: 'trendstables', name: 'Trend potwierdzony przez stablecoiny', sub: 'kierunek z trendu tylko, gdy stablecoiny płyną w tę samą stronę', color: '#63B3ED', dash: true },
   { key: 'trendcalm', name: 'Trend w spokojnym rynku', sub: 'kierunek z trendu tylko, gdy zmienność z opcji (DVOL) nie skacze', color: '#FC8181', dash: false },
-  { key: 'optskew', name: 'Skew opcji', sub: 'SHORT, gdy puty droższe od calli; LONG, gdy odwrotnie', color: '#FC8181', dash: true },
-  { key: 'trend14', name: 'Trend 14 dni', sub: 'sam trend', color: '#FFC94A', dash: false },
+  { key: 'optskew', name: 'Skew opcji', sub: 'SHORT, gdy puty drożeją ponad swoją medianę z 30 dni; LONG, gdy tanieją poniżej niej', color: '#FC8181', dash: true },
+  { key: 'trend14', name: 'Trend 14 dni', sub: 'sam trend (zmiana kierunku dopiero 1% od średniej)', color: '#FFC94A', dash: false },
   { key: 'hydra', name: 'Hydra — portfele', sub: 'dotychczasowy sygnał', color: '#6FA8FF', dash: false },
   { key: 'eth', name: 'ETH kup i trzymaj', sub: 'punkt odniesienia', color: '#A8A6B0', dash: true },
   { key: 'btc14', name: 'Trend BTC', sub: 'ETH według trendu bitcoina', color: '#E58FD8', dash: false },
   { key: 'ethbtc14', name: 'Trend ETH i BTC zgodne', sub: 'gra tylko, gdy oba trendy się zgadzają', color: '#4FD1C5', dash: false },
-  { key: 'hybrid', name: 'Hybryda: trend albo portfele', sub: 'z trendem, gdy rynek ma kierunek; za portfelami, gdy chodzi bokiem', color: '#A78BFA', dash: false },
 ];
 // nazwy w liście głosów w hero (krótkie, ale czytelne bez legendy)
-const VOTE_NAMES = { trend14: 'trend 14 dni', hydra: 'Hydra (portfele)', btc14: 'trend BTC', ethbtc14: 'ETH i BTC zgodne', hybrid: 'hybryda', pullback: 'trend + portfele', skilled7: 'portfele z wyczuciem', antiweak7: 'przeciw słabym portfelom', taker24: 'agresorzy 24 h', trendoi: 'trend + OI', stables7: 'stablecoiny', trendstables: 'trend + stablecoiny', trendcalm: 'trend w spokojnym rynku', optskew: 'skew opcji' };
-const RC_SHORT = { vote: 'Głosowanie', trend14: 'Trend', hydra: 'Hydra', eth: 'ETH', btc14: 'BTC', ethbtc14: 'ETH+BTC', hybrid: 'Hybryda', pullback: 'T+portfele', skilled7: 'Wyczucie', antiweak7: 'Vs słabe', taker24: 'Agresorzy', trendoi: 'Trend+OI', stables7: 'Stable', trendstables: 'T+stable', trendcalm: 'Trend+DVOL', optskew: 'Skew' };
+const VOTE_NAMES = { trend14: 'trend 14 dni', hydra: 'Hydra (portfele)', btc14: 'trend BTC', ethbtc14: 'ETH i BTC zgodne', pullback: 'trend + portfele', skilled7: 'portfele z wyczuciem', antiweak7: 'przeciw słabym portfelom', taker24: 'agresorzy 24 h', trendoi: 'trend + OI', stables7: 'stablecoiny', trendstables: 'trend + stablecoiny', trendcalm: 'trend w spokojnym rynku', optskew: 'skew opcji' };
+const RC_SHORT = { wvote: 'Ważone', vote: 'Równe', trend14: 'Trend', hydra: 'Hydra', eth: 'ETH', btc14: 'BTC', ethbtc14: 'ETH+BTC', pullback: 'T+portfele', skilled7: 'Wyczucie', antiweak7: 'Vs słabe', taker24: 'Agresorzy', trendoi: 'Trend+OI', stables7: 'Stable', trendstables: 'T+stable', trendcalm: 'Trend+DVOL', optskew: 'Skew' };
 let rcView = null;
 
 // "1d 17h" / "5h 12min" / "40 min" - ile czasu pozycja jest otwarta

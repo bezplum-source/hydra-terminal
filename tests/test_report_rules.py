@@ -67,3 +67,15 @@ def test_backtest_uses_only_past_data_and_reports_baselines():
     assert bt["7d"]["punkt_odniesienia_sygnal_trafnosc_pct"] is not None and "24h" in bt["flat_pct"]
     assert rules.backtest({"market": {"coins": {}}, "candles": []}, end - D * 3, end) is None
     assert ma.FLAT == "bok"
+
+
+def test_weighted_vote_score_replaces_equal_tally_when_present():
+    # od 14.12.2026: czynnik "głosowanie" bierze wynik głosowania ważonego (próg ±0,10)
+    st = _stats(signal={"vote_score": 0.25})  # równe głosy dalej 11 SHORT / 1 LONG
+    f = next(x for x in rules.factors(st) if x["key"] == "vote")
+    assert f["dir"] == 1 and "głosowanie ważone +0,25" in f["note"]
+    st = _stats(signal={"vote_score": -0.05})
+    f = next(x for x in rules.factors(st) if x["key"] == "vote")
+    assert f["dir"] == 0 and "−0,05" in f["note"]
+    f = next(x for x in rules.factors(_stats()) if x["key"] == "vote")
+    assert f["dir"] == -1 and "11 SHORT" in f["note"]

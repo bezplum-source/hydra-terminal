@@ -74,6 +74,8 @@ from hydra_signals.data_sources import defillama_stables as dl_stables  # noqa: 
 from hydra_signals.data_sources import deribit  # noqa: E402
 from hydra_signals import regime  # noqa: E402
 from hydra_signals import strategies as strat  # noqa: E402
+from hydra_signals import vote_weights  # noqa: E402
+from live import race_lookback  # noqa: E402
 from hydra_signals.scoring import (  # noqa: E402
     ScoringConfig,
     ScoringEngine,
@@ -376,14 +378,26 @@ def _update_derivs_history(manifest: dict, now: datetime.datetime) -> dict:
 # prosta wiekszosc glosow wszystkich strategii z wyscigu (bez "ETH kup i
 # trzymaj"), patrz strat.VoteBook. "Trend + wejscie z portfeli" gra dalej w
 # wyscigu i glosuje jak kazda inna strategia.
-HEADLINE_SOURCE = "vote"
+#
+# Od 14.12.2026 (decyzja Jakuba): "wvote" - glosowanie WAZONE wynikami
+# strategii (od poczatku + ostatnie 30 dni, limity 20% na strategie i 40% na
+# rodzine danych), patrz hydra_signals/vote_weights.py. Zwykle glosowanie
+# ("vote", kazdy glos = 1) gra dalej w wyscigu jako punkt odniesienia; na
+# swiecy jest w `signalVoteEq`.
+HEADLINE_SOURCE = "wvote"
 # zrodla, z ktorych swiece biora udzial w wyscigu (sygnal z nowych regul)
-RACE_SOURCES = ("trend14", "trend_wallets", "vote")
+RACE_SOURCES = ("trend14", "trend_wallets", "vote", "wvote")
+# zrodla, przy ktorych swieca ma pola glosowania (`votes`, `signalTrend`, ...)
+_VOTE_SOURCES = ("vote", "wvote")
 
 RACE_STRATEGIES = (
-    # glowny sygnal od 14.11.2026: glosowanie wszystkich pozostalych
+    # glowny sygnal od 14.12.2026: glosowanie wazone
+    "wvote",
+    # glowny sygnal 14.11-14.12.2026, od 14.12 punkt odniesienia: glosowanie rowne
     "vote",
-    "trend14", "hydra", "eth", "btc14", "ethbtc14", "hybrid", "pullback",
+    # "hybrid" (hybryda trend / portfele) usunieta 14.12.2026 - wada konstrukcji
+    # (w rynku bocznym szla za portfelami, ktore tam przegrywaja), -47% od poczatku
+    "trend14", "hydra", "eth", "btc14", "ethbtc14", "pullback",
     # Etap 5: nowa definicja dobrego portfela (wyczucie) + akumulacja
     "skilled7", "antiweak7",
     # Etap 4: agresorzy na Hyperliquid, trend potwierdzony przez open interest
@@ -403,10 +417,13 @@ def _race_signals(candle: dict, race: dict | None = None) -> dict[str, str | Non
     # sam trend: od przelaczenia na "trend + portfele" w `signalTrend`, wczesniej w `signal`
     trend = candle.get("signalTrend", candle.get("signal", "HOLD"))
     return {
-        # glowny sygnal (glosowanie) - tylko na swiecach, ktore go maja
-        "vote": candle.get("signal") if candle.get("signalSource") == "vote" else None,
-        # Etap 3: w trendzie z trendem, w rynku bocznym za portfelami
-        "hybrid": strat.hybrid_signal(trend, candle.get("signalHydra"), candle.get("marketMode")),
+        # glowny sygnal (glosowanie wazone) - tylko na swiecach, ktore go maja
+        "wvote": candle.get("signal") if candle.get("signalSource") == "wvote" else None,
+        # glosowanie rowne: do 14.12 glowny sygnal, potem `signalVoteEq`
+        "vote": (
+            candle.get("signalVoteEq") if candle.get("signalSource") == "wvote"
+            else candle.get("signal") if candle.get("signalSource") == "vote" else None
+        ),
         # Etap 3: kierunek z trendu, moment wejscia z portfeli (od 14.11.2026
         # to jest tez glowny sygnal - te same reguly, ta sama pozycja startowa)
         "pullback": strat.pullback_signal(pullback_pos, trend, candle.get("composite")),
@@ -542,6 +559,9 @@ def _update_race(manifest: dict, new_candles: list[dict]) -> dict:
             for name in RACE_STRATEGIES:
                 if name not in race["strategies"]:
                     race["strategies"][name] = strat.new_strategy_book(c.get("time", ""), c["block"])
+            # strategie usuniete z wyscigu (np. hybryda 14.12.2026) znikaja z niego
+            for name in [n for n in race["strategies"] if n not in RACE_STRATEGIES]:
+                del race["strategies"][name]
             strat.race_step(race, c, _race_signals(c, race))
         if race:
             st.save_race_state(race)
@@ -1204,7 +1224,7 @@ def main() -> int:
         prev_c = candles_history[-1] if candles_history else {}
         race_now = st.load_race_state()
         race_positions = {k: b.get("position") for k, b in (race_now.get("strategies") or {}).items()}
-        if prev_c.get("signalSource") == "vote":
+        if prev_c.get("signalSource") in _VOTE_SOURCES:
             last_trend_signal = prev_c.get("signalTrend", "HOLD")
             last_headline = prev_c.get("signalPullback", "HOLD")
         elif prev_c.get("signalSource") == "trend_wallets":
@@ -1221,7 +1241,25 @@ def main() -> int:
         # swiecy, a gdy jej brak (pierwsza swieca z glosowaniem), z pozycji w
         # wyscigu na zywo.
         vote_book = strat.VoteBook(prev_c.get("votes") or race_positions)
-        last_vote = prev_c.get("signal", "HOLD") if prev_c.get("signalSource") == "vote" else None
+        prev_src = prev_c.get("signalSource")
+        last_vote = (
+            prev_c.get("signalVoteEq", "HOLD") if prev_src == "wvote"
+            else prev_c.get("signal", "HOLD") if prev_src == "vote" else None
+        )
+        # Glosowanie wazone (od 14.12.2026): pierwsza swieca startuje od
+        # dotychczasowego glownego sygnalu (glosowania rownego), dalej od siebie.
+        last_wvote = prev_c.get("signal", "HOLD") if prev_src in _VOTE_SOURCES else None
+        # Wagi na kazda dobe UTC z powtorki "od poczatku" (te same reguly i ta
+        # sama funkcja co strona - live/race_lookback.py). Gdy sie nie uda,
+        # glowny sygnal = glosowanie rowne (nic sie nie wywraca).
+        vote_schedule = None
+        try:
+            lb_sub, lb_lists = race_lookback.lookback_lists(candles_history, market_history, options_history)
+            if lb_sub:
+                vote_schedule = race_lookback.weight_schedule(lb_sub, lb_lists)
+        except Exception as exc:  # noqa: BLE001
+            log(f"UWAGA: wagi glosowania nie zostaly policzone ({exc}) - glowny sygnal = glosowanie rowne.")
+            manifest["warnings"].append(f"vote_weights: {type(exc).__name__}: {exc}")
 
         # Faza "Long term (30d)" - `new_scores`/`new_scores_lt` maja
         # GWARANTOWANA identyczna dlugosc i pasujace `window_end_block` na
@@ -1394,7 +1432,10 @@ def main() -> int:
             price_ok = price_guard.check(s.price_usd, market_feats["ethRefPrice"])
             if ts is not None and price_ok:
                 trend_window.add(ts, s.price_usd)
-                trend_sig, trend_sma, trend_dist = trend_window.signal_at(ts, s.price_usd)
+                _raw_trend, trend_sma, trend_dist = trend_window.signal_at(ts, s.price_usd)
+                # 14.12.2026: pasmo +-1% wokol sredniej (strat.banded_trend) -
+                # w pasmie trend trzyma poprzedni kierunek
+                trend_sig = strat.banded_trend(last_trend_signal, trend_dist)
                 er_window.add(ts, s.price_usd)
                 last_er = er_window.er_at(ts)
                 last_mode = strat.market_mode(last_er, last_mode)
@@ -1688,16 +1729,27 @@ def main() -> int:
             for key, value in regime_out_lt.items():
                 candle[f"{key}Lt"] = value
 
-            # Glowny sygnal: glosowanie wszystkich strategii wyscigu (sygnaly z
-            # tej samej funkcji co wyscig; "pullback" = pozycja policzona wyzej).
+            # Glowny sygnal: glosowanie wazone wszystkich strategii wyscigu
+            # (sygnaly z tej samej funkcji co wyscig; "pullback" = pozycja
+            # policzona wyzej). Obok glosowanie rowne (punkt odniesienia).
             # Swieca z bledna cena nie zmienia ani glosow, ani sygnalu.
             if price_ok or last_vote is None:
                 sigs = _race_signals(candle)
                 sigs["pullback"] = last_headline
                 last_vote, votes = vote_book.vote(sigs, RACE_STRATEGIES)
+                weights = vote_schedule.weights_for(ts) if (vote_schedule is not None and ts is not None) else {}
+                if weights:
+                    vote_score = vote_weights.score(weights, votes)
+                    last_wvote = vote_weights.decide(last_wvote, vote_score)
+                else:
+                    vote_score = None
+                    last_wvote = last_vote
             else:
-                votes = dict(vote_book.last)
-            candle["signal"] = last_vote
+                votes = {k: v for k, v in vote_book.last.items() if k in RACE_STRATEGIES and k not in strat.VOTE_EXCLUDED}
+                vote_score = (candles_history[-1].get("voteScore") if candles_history else None)
+            candle["signal"] = last_wvote
+            candle["signalVoteEq"] = last_vote
+            candle["voteScore"] = round(vote_score, 4) if vote_score is not None else None
             candle["votes"] = votes
             candle["voteLong"] = sum(1 for v in votes.values() if v == "LONG")
             candle["voteShort"] = sum(1 for v in votes.values() if v == "SHORT")

@@ -57,13 +57,14 @@ WARNING_SOURCE = {"options:": "options", "derivs:": "derivs", "market:": "eth", 
                   "perp_flow:": "taker", "wallet_timing:": "wallets"}
 
 NAMES = {
-    "vote": "GŁOSOWANIE (główny)",
+    # od 14.12.2026 głównym sygnałem jest głosowanie ważone; równe = odniesienie
+    "wvote": "GŁOSOWANIE WAŻONE (główny)",
+    "vote": "głosowanie równe",
     "eth": "ETH kup i trzymaj",
     "trend14": "trend 14 dni",
     "hydra": "Hydra (portfele)",
     "btc14": "trend BTC",
     "ethbtc14": "ETH i BTC zgodne",
-    "hybrid": "hybryda",
     "pullback": "trend + portfele",
     "skilled7": "portfele z wyczuciem",
     "antiweak7": "przeciw słabym portfelom",
@@ -326,7 +327,7 @@ def collect(raw: dict, now: float, mode: str = "daily") -> dict:
     rows.sort(key=lambda r: -r["result"])
     out["race"] = {"start": (race.get("start") or {}).get("ts"), "rows": rows,
                    "curves": {k: [[p[0], p[2]] for p in (b.get("curve") or []) if p[0] is not None]
-                              for k, b in (race.get("strategies") or {}).items() if k in ("vote", "eth", "pullback", "trend14")}}
+                              for k, b in (race.get("strategies") or {}).items() if k in ("wvote", "vote", "eth", "pullback", "trend14")}}
     if mode == "weekly":
         out["market"] = market_week(raw, last, now)
     return out
@@ -357,6 +358,12 @@ def market_week(raw: dict, last: dict, now: float) -> dict:
     return m
 
 
+def main_vote_key(keys) -> str:
+    """Klucz głównego sygnału w wyścigu: głosowanie ważone (od 14.12.2026),
+    a gdy go jeszcze nie ma - zwykłe głosowanie."""
+    return "wvote" if "wvote" in keys else "vote"
+
+
 def text_summary(s: dict) -> str:
     lines = []
     if s["alarms"]:
@@ -370,10 +377,14 @@ def text_summary(s: dict) -> str:
         lines.append(f"Sygnał {sg['value']}{vt} od {fmt_time(sg['since'])}"
                      + (f", {fmt_pct(sg['pnlPct'])} od wejścia" if sg["pnlPct"] is not None else "")
                      + f". ETH {fmt_usd(p['value'])} ({fmt_pct(p['chg24h'])} w 24 h).")
-        vote = next((r for r in s["race"]["rows"] if r["key"] == "vote"), None)
-        eth = next((r for r in s["race"]["rows"] if r["key"] == "eth"), None)
-        if vote and eth:
-            lines.append(f"Wyścig na żywo: głosowanie {fmt_pct(vote['result'])}, ETH kup i trzymaj {fmt_pct(eth['result'])}.")
+        rows = {r["key"]: r for r in s["race"]["rows"]}
+        main = rows.get(main_vote_key(rows))
+        eth = rows.get("eth")
+        if main and eth:
+            eq = rows.get("vote") if main["key"] == "wvote" else None
+            lines.append(f"Wyścig na żywo: {'głosowanie ważone' if main['key'] == 'wvote' else 'głosowanie'} {fmt_pct(main['result'])}"
+                         + (f", głosowanie równe {fmt_pct(eq['result'])}" if eq else "")
+                         + f", ETH kup i trzymaj {fmt_pct(eth['result'])}.")
     return "\n".join(lines)
 
 
@@ -606,9 +617,10 @@ def render(s: dict, out: str) -> None:
         vals = [r["result"] for r in rows]
         lo, hi = min(0, min(vals)), max(0, max(vals))
         pad = (hi - lo) * 0.18 or 1
+        main = main_vote_key([r["key"] for r in rows])
         for i, r in enumerate(rows):
             col = C["goodd"] if r["result"] >= 0 else C["badd"]
-            if r["key"] == "vote":
+            if r["key"] == main:
                 col = C["accent"]
             elif r["key"] == "eth":
                 col = C["neutral"]
@@ -618,9 +630,9 @@ def render(s: dict, out: str) -> None:
                          va="center", ha="right")
             ax.text(r["result"] + (pad * 0.08 if r["result"] >= 0 else -pad * 0.08), i, fmt_pct(r["result"]),
                     va="center", ha="left" if r["result"] >= 0 else "right", color=C["text"], fontsize=10.5)
-            name_col = C["accent"] if r["key"] == "vote" else C["text"] if r["key"] != "eth" else C["text2"]
+            name_col = C["accent"] if r["key"] == main else C["text"] if r["key"] != "eth" else C["text2"]
             fig.text(0.075, ytop(y + 45 + rh * i + rh / 2), r["name"], color=name_col, fontsize=11,
-                     va="center", fontweight="bold" if r["key"] in ("vote", "eth") else "normal")
+                     va="center", fontweight="bold" if r["key"] in (main, "eth") else "normal")
             pos = r["position"]
             fig.text(0.925, ytop(y + 45 + rh * i + rh / 2), {"LONG": "L", "SHORT": "S", "HOLD": "–"}[pos],
                      color=SIG_COLOR[pos], fontsize=11, va="center", ha="right", fontweight="bold")
@@ -636,7 +648,9 @@ def render(s: dict, out: str) -> None:
         _panel(fig, (0.04, ytop(y + ch2), 0.92, ch2 / (H * 100)), "Kapitał na żywo — główny sygnał vs reszta")
         ax = fig.add_axes((0.11, ytop(y + ch2 - 40), 0.82, (ch2 - 85) / (H * 100)))
         ax.set_facecolor(C["panel"])
-        styles = {"vote": (C["accent"], 2.2, "-", "głosowanie"), "pullback": ("#FF8A65", 1.4, "-", "trend + portfele"),
+        main = main_vote_key(s["race"]["curves"])
+        styles = {main: (C["accent"], 2.2, "-", "głosowanie ważone" if main == "wvote" else "głosowanie"),
+                  "pullback": ("#FF8A65", 1.4, "-", "trend + portfele"),
                   "eth": (C["text2"], 1.4, "--", "ETH kup i trzymaj")}
         for k, (col, lw, ls, lab) in styles.items():
             cv = s["race"]["curves"].get(k) or []
@@ -651,7 +665,7 @@ def render(s: dict, out: str) -> None:
             sp.set_visible(False)
         ax.tick_params(colors=C["text2"], labelsize=10, length=0)
         lx = 0.925
-        for k in ("eth", "pullback", "vote"):
+        for k in ("eth", "pullback", main):
             col, _lw, ls, lab = styles[k]
             t_ = fig.text(lx, ytop(y + 20), ("- - " if ls == "--" else "— ") + lab, color=col, fontsize=10,
                           va="center", ha="right")

@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 
 from live import build_site as bs
+from live import race_lookback as rl
 
 
 def _sample_candles():
@@ -634,7 +635,8 @@ def test_race_summary_without_race_state_has_no_live_part_but_has_lookback():
     assert r["live"] is None
     lb = r["lookback"]
     assert lb["fromTime"] is not None and lb["fromPrice"] == 2000.0
-    assert set(lb["strategies"]) == {"vote", "trend14", "hydra", "eth", "btc14", "ethbtc14", "hybrid", "pullback", "skilled7", "antiweak7", "taker24", "trendoi", "stables7", "trendstables", "trendcalm", "optskew"}
+    # 14.12.2026: bez hybrydy; glosowanie wazone (glowny sygnal) + rowne (odniesienie)
+    assert set(lb["strategies"]) == {"wvote", "vote", "trend14", "hydra", "eth", "btc14", "ethbtc14", "pullback", "skilled7", "antiweak7", "taker24", "trendoi", "stables7", "trendstables", "trendcalm", "optskew"}
     # brak pól BTC na świecach -> strategie BTC nigdy nie wchodzą w pozycję
     assert lb["strategies"]["btc14"]["position"] == "HOLD" and lb["strategies"]["btc14"]["trades"] == 0
     # ETH rośnie od startu widoku wstecz -> kup i trzymaj na plusie, trend na plusie
@@ -728,14 +730,22 @@ def test_pullback_series_enters_only_when_wallets_buy_and_holds_through_trend():
     trend = ["LONG", "LONG", "LONG", "LONG", "SHORT"]
     comps = [0.0, 0.2, -0.5, -0.5, -0.5]
     candles = [{"price": 100.0 + i, "composite": v} for i, v in enumerate(comps)]
-    assert bs._pullback_series(trend, candles) == ["HOLD", "LONG", "LONG", "LONG", "SHORT"]
+    assert rl.pullback_series(trend, candles) == ["HOLD", "LONG", "LONG", "LONG", "SHORT"]
 
 
-def test_lookback_has_hybrid_and_pullback():
+def test_lookback_has_pullback_and_no_hybrid():
     lb = bs._build_race_summary(None, _race_candles())["lookback"]["strategies"]
-    assert "hybrid" in lb and "pullback" in lb
-    # w _race_candles cena rośnie prosto w górę po LOOKBACK_FROM -> tryb TREND -> hybryda gra z trendem
-    assert lb["hybrid"]["position"] == "LONG"
+    assert "pullback" in lb and "hybrid" not in lb  # hybryda usunieta 14.12.2026
+
+
+def test_race_summary_has_vote_weights_within_limits():
+    r = bs._build_race_summary(None, _race_candles())
+    vwv = r["voteWeights"]
+    assert vwv is not None and vwv["threshold"] == 0.1
+    total = sum(x["weightPct"] for x in vwv["rows"])
+    assert abs(total - 100.0) < 0.5
+    assert all(x["key"] not in ("eth", "vote", "wvote") for x in vwv["rows"])
+    assert vwv["rows"] == sorted(vwv["rows"], key=lambda x: -x["weightPct"])
 
 
 # ---------------------------------------------------------------------------

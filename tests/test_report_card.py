@@ -63,6 +63,25 @@ def test_collect_weekly_has_market_and_signal_changes():
     assert s["votes"]["before"] is None  # tydzien temu glosowania nie bylo
 
 
+def test_weighted_vote_is_the_main_race_row_when_present(tmp_path):
+    raw = _raw()
+    race = strat.new_race(["wvote", "vote", "eth"], start_block=0, start_time="t", start_ts=int(NOW - 3 * D), start_price=1900.0)
+    for c in raw["candles"][-72:]:
+        strat.race_step(race, c, {"wvote": "SHORT", "vote": "HOLD", "eth": "LONG"})
+    raw["race"] = race
+    s = rc.collect(raw, NOW, "weekly")
+    assert rc.main_vote_key([r["key"] for r in s["race"]["rows"]]) == "wvote"
+    assert "wvote" in s["race"]["curves"]
+    names = {r["key"]: r["name"] for r in s["race"]["rows"]}
+    assert names["wvote"].startswith("GŁOSOWANIE WAŻONE") and names["vote"] == "głosowanie równe"
+    txt = rc.text_summary(s)
+    assert "głosowanie ważone" in txt and "głosowanie równe" in txt
+    assert rc.main_vote_key(["vote", "eth"]) == "vote"
+    pytest.importorskip("matplotlib")
+    rc.render(s, str(tmp_path / "w.png"))
+    assert (tmp_path / "w.png").stat().st_size > 10_000
+
+
 def test_health_alarms_for_stale_sources_and_unknown_warnings():
     s = rc.collect(_raw(stale=True, warnings=["base: przeskok zaleglosci - x", "options: HTTPError 403"]), NOW)
     text = " ".join(s["alarms"])

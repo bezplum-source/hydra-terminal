@@ -23,6 +23,8 @@ from live import market as mkt  # noqa: E402
 from live import options as opt  # noqa: E402
 from live import stables as stb  # noqa: E402
 from live import market_analysis as ma  # noqa: E402
+from live import race_lookback as rl  # noqa: E402
+from hydra_signals import vote_weights as vw  # noqa: E402
 
 MAX_DISPLAY_CANDLES = 500
 
@@ -268,23 +270,56 @@ def _race_view(race: dict) -> dict:
     return out
 
 
-def _pullback_series(trend: list[str], candles: list[dict]) -> list[str]:
-    """Sygnaly strategii "Trend + wejscie z portfeli" po kolei (zalezy od
-    wlasnej pozycji). Swieca z bledna cena nie zmienia pozycji - tak jak w
-    samym wyscigu, ktory ja pomija."""
-    out: list[str] = []
-    pos = strat.HOLD
-    for t, c, ok in zip(trend, candles, strat.price_flags(candles)):
-        if ok:
-            pos = strat.pullback_signal(pos, t, c.get("composite"))
-        out.append(pos)
-    return out
+def _vote_weights_view(schedule, voters_now: dict, ts: float | None, score: float | None, eq_votes: dict | None) -> dict | None:
+    """Dane bloku "Wagi glosowania" w hero: wagi na dzis (z danych do polnocy
+    UTC), wynik wazony i to, jak glosuje kazda strategia."""
+    if schedule is None or ts is None:
+        return None
+    info = schedule.info_for(ts)
+    rows = []
+    for k, v in sorted(info.items(), key=lambda kv: -kv[1]["w"]):
+        rows.append(
+            {
+                "key": k,
+                "weightPct": round(v["w"] * 100.0, 1),
+                "resultAllPct": v["rAll"],
+                "result30dPct": v["r30"],
+                "days": v["days"],
+                "family": v["family"],
+                "familyName": vw.FAMILY_NAMES.get(v["family"], v["family"]),
+                "position": voters_now.get(k, strat.HOLD),
+            }
+        )
+    fams: dict[str, float] = {}
+    for r in rows:
+        fams[r["familyName"]] = round(fams.get(r["familyName"], 0.0) + r["weightPct"], 1)
+    return {
+        "asOfTs": vw.day_start(ts),
+        "score": round(score, 3) if score is not None else None,
+        "threshold": vw.THRESHOLD,
+        "rows": rows,
+        "families": fams,
+        "equalVotes": eq_votes,
+        "limits": {
+            "maxPct": vw.MAX_WEIGHT * 100,
+            "minPct": vw.MIN_WEIGHT * 100,
+            "familyMaxPct": vw.FAMILY_MAX * 100,
+            "recentDays": vw.RECENT_DAYS,
+            "maturityDays": vw.MATURITY_DAYS,
+        },
+    }
 
 
-def _build_race_summary(race_state: dict | None, candles_history: list[dict]) -> dict:
+def _build_race_summary(
+    race_state: dict | None,
+    candles_history: list[dict],
+    market_history: dict | None = None,
+    options_history: dict | None = None,
+) -> dict:
     """Dane karty "Wyscig strategii": wyscig na zywo (od dnia wdrozenia, z
-    `data/race_state.json`) i orientacyjna powtorka tych samych regul na
-    calej historii od pierwszej swiecy ze znacznikiem czasu."""
+    `data/race_state.json`) i powtorka tych samych regul na calej historii od
+    pierwszej swiecy ze znacznikiem czasu (patrz live/race_lookback.py) -
+    razem z oboma glosowaniami (wazonym - glownym sygnalem - i rownym)."""
     live = None
     if race_state and race_state.get("strategies"):
         live = {
@@ -293,52 +328,32 @@ def _build_race_summary(race_state: dict | None, candles_history: list[dict]) ->
         }
 
     lookback = None
-    hist = [c for c in candles_history if c.get("price")]
-    if hist:
-        trend = strat.trend_series(hist)
-        start_i = next((i for i, c in enumerate(hist) if c.get("ts") is not None), None)
-        if start_i is not None:
-            sub = hist[start_i:]
-            modes = strat.mode_series(hist)
-            hydra_sigs = [
-                c.get("signalHydra", c.get("signal", "HOLD")) if c.get("signalSource") in ("trend14", "trend_wallets", "vote") else c.get("signal", "HOLD")
-                for c in sub
-            ]
-            lists = {
-                "trend14": trend[start_i:],
-                # przed przelaczeniem `signal` BYL sygnalem portfeli; po
-                # przelaczeniu ten sam sygnal jest w `signalHydra`
-                "hydra": hydra_sigs,
-                "eth": ["LONG"] * len(sub),
-                # Etap 2: pola BTC sa na swiecach (dopelnione wstecz z
-                # historii Hyperliquid); brak danych = None = bez zmiany pozycji
-                "btc14": [c.get("btcSignal") for c in sub],
-                "ethbtc14": [mkt.combined_signal(t, c.get("btcSignal")) for t, c in zip(trend[start_i:], sub)],
-                # Etap 3: tryb rynku liczony od nowa z cen (ta sama funkcja co w pipeline)
-                "hybrid": [strat.hybrid_signal(t, h, m[1]) for t, h, m in zip(trend[start_i:], hydra_sigs, modes[start_i:])],
-                "pullback": _pullback_series(trend[start_i:], sub),
-                # Etap 5: tylko tam, gdzie bufor transakcji ma dane (None = brak gry)
-                "skilled7": [c.get("signalSkilled") for c in sub],
-                "antiweak7": [c.get("signalVsUnskilled") for c in sub],
-                # Etap 4: agresorzy (zasieg bufora Hyperliquid) i trend + OI (od 14.11)
-                "taker24": [c.get("signalTaker") for c in sub],
-                "trendoi": [c.get("signalTrendOi") for c in sub],
-                # Etap 6: stablecoiny (DefiLlama - historia od poczatku Hydry)
-                "stables7": [c.get("signalStables") for c in sub],
-                "trendstables": [c.get("signalTrendStables") for c in sub],
-                # Etap 7: DVOL z historia od poczatku; skew opcji dopiero od 14.11
-                "trendcalm": [c.get("signalTrendCalm") for c in sub],
-                "optskew": [c.get("signalOptSkew") for c in sub],
+    weights = None
+    sub, lists = rl.lookback_lists(candles_history, market_history, options_history)
+    if sub:
+        replay, schedule, scores = rl.full_replay(sub, lists)
+        lookback = {
+            "fromTime": sub[0].get("time"),
+            "fromPrice": sub[0]["price"],
+            "strategies": _race_view(replay),
+        }
+        last = candles_history[-1] if candles_history else {}
+        # stanowiska strategii teraz: z ostatniej swiecy pipeline'u (glosowanie
+        # na zywo), a gdy jej brak - z powtorki
+        voters_now = last.get("votes") or {
+            k: b["position"] for k, b in replay["strategies"].items() if k not in strat.VOTE_EXCLUDED
+        }
+        score = last.get("voteScore") if last.get("voteScore") is not None else (scores[-1] if scores else None)
+        eq = None
+        if last.get("signalVoteEq") is not None:
+            eq = {
+                "signal": last.get("signalVoteEq"),
+                "long": last.get("voteLong"),
+                "short": last.get("voteShort"),
+                "hold": last.get("voteHold"),
             }
-            # glowny sygnal od 14.11.2026: glosowanie wszystkich powyzszych (bez
-            # "ETH kup i trzymaj") - te same reguly co w pipeline
-            replay = strat.replay_race(sub, {"vote": strat.vote_series(lists), **lists})
-            lookback = {
-                "fromTime": sub[0].get("time"),
-                "fromPrice": sub[0]["price"],
-                "strategies": _race_view(replay),
-            }
-    return {"live": live, "lookback": lookback, "feePerSidePct": strat.FEE_PER_SIDE * 100}
+        weights = _vote_weights_view(schedule, voters_now, last.get("ts") or sub[-1].get("ts"), score, eq)
+    return {"live": live, "lookback": lookback, "voteWeights": weights, "feePerSidePct": strat.FEE_PER_SIDE * 100}
 
 
 MARKET_DISPLAY_DAYS = 30
@@ -533,7 +548,7 @@ def build_site(
         # "zbieramy dane").
         "derivs": _build_derivs_summary(derivs_history),
         # Etap 1 planu "trend": karta "Wyscig strategii".
-        "race": _build_race_summary(race_state, candles_history),
+        "race": _build_race_summary(race_state, candles_history, market_history, options_history),
         # Etap 2 planu "trend": karta "BTC i ETH/BTC".
         "market": _build_market_summary(market_history),
         # Etap 6 i 7 planu "trend": karta "Stablecoiny i opcje ETH".

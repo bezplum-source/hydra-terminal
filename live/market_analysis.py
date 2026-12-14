@@ -180,6 +180,9 @@ def analysis_stats(raw: dict, now: float) -> dict:
         "entry_price": candles[i]["price"] if candles else None,
         "votes": {k: votes(_candle_at(candles, now - d * DAY)) for k, d in (("teraz", 0), ("24h_temu", 1), ("3d_temu", 3), ("7d_temu", 7))},
         "votes_detail": last.get("votes"),
+        # od 14.12.2026: wynik głosowania ważonego (główny sygnał) i głosowanie równe
+        "vote_score": last.get("voteScore"),
+        "vote_equal": last.get("signalVoteEq"),
         "changes_7d": sum(1 for t, _ in changes if t >= now - 7 * DAY),
         "changes_30d": sum(1 for t, _ in changes if t >= now - 30 * DAY),
         "trend14_dist_pct": last.get("trendDistPct"),

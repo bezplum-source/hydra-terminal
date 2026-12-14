@@ -348,9 +348,9 @@
             <td>Independent wallet classification, pooled with mainnet's per-window counts into the combined "spot" value (proportional to actual window activity, not a fixed weight) — one run behind, see <a href="#base">Data source: Base L2</a></td>
           </tr>
           <tr>
-            <td><strong>Headline signal</strong><br>14-day trend + wallet entry</td>
-            <td><span class="pill long">live since 2026-11-14</span></td>
-            <td>The big LONG/SHORT on the dashboard: direction from the 14-day trend, entry when the wallets confirm; pure trend and pure wallets play alongside in the <a href="#race">strategy race</a></td>
+            <td><strong>Headline signal</strong><br>weighted vote of the race strategies</td>
+            <td><span class="pill long">live since 2026-12-14</span></td>
+            <td>The big LONG/SHORT on the dashboard: a vote of 13 <a href="#race">race</a> strategies weighted by their results (2–20% each, at most 40% per data family) — see <a href="#signal">the signal</a>; the equal vote plays alongside as a benchmark</td>
           </tr>
           <tr>
             <td><strong>BTC &amp; ETH hourly prices</strong><br>Hyperliquid, REST</td>
@@ -741,7 +741,64 @@ composite_final         = blend(composite_spot_combined, composite_perp, weight=
       <section id="signal">
         <h2>The signal: LONG / SHORT / HOLD</h2>
         <div class="callout">
-          <span class="label">Since 2026-11-14 (after roadmap steps 6–7): a vote of all race strategies</span>
+          <span class="label">Since 2026-12-14: a vote weighted by each strategy's results</span>
+          <p>
+            After a month of the equal vote the project owner asked for the headline to give
+            more say to the strategies that have actually made money — from Hydra's first
+            candle and in their most recent moves — without letting any single indicator
+            take it over. New candles carry <code>signalSource: "wvote"</code>
+            (<code>hydra_signals/vote_weights.py</code>). Every race strategy except
+            <strong>ETH kup i trzymaj</strong> and the two votes still votes (13 voters after
+            the hybrid was removed), but each vote has a weight:
+          </p>
+          <p>
+            <code>raw = exp(r_all × min(1, days/90) / 25 + r_30d / 10)</code>, where
+            <code>r_all</code> is the strategy's result in % on the "od początku" replay up to
+            that moment (point-in-time, no later data), <code>days</code> how long it has
+            been playing (a young strategy cannot earn a big weight from a few lucky weeks)
+            and <code>r_30d</code> the change of its equity over the last 30 days (its recent
+            trades). The raw weights are normalised to 100% under two limits applied
+            together: <strong>2–20% per strategy</strong> and <strong>at most 40% per data
+            family</strong> — trend (trend14, btc14, ethbtc14, pullback, trendoi, trendcalm),
+            stablecoins (stables7, trendstables), wallets (hydra, skilled7, antiweak7),
+            perps (taker24), options (optskew). The weight is
+            <code>clip(λ · s_family · raw, 2%, 20%)</code> with one common λ (sum = 100%) and
+            a family factor <code>s ≤ 1</code> below 1 only for a family that would exceed
+            40%, so proportions between unconstrained strategies are kept. When too few
+            families have data for 40% each to add up to 100% (early history), the family
+            limit is raised to the smallest feasible value. Weights are recomputed once a
+            day at 00:00 UTC from the curves known then.
+          </p>
+          <p>
+            The score is <code>Σ weight × direction / Σ weight</code> (LONG +1, SHORT −1,
+            out 0), from −1 to +1: <strong>LONG above +0.10, SHORT below −0.10</strong>, in
+            between the position is kept (hysteresis). All constants were set before any
+            backtest and are not fitted. The candle stores <code>voteScore</code>,
+            <code>signalVoteEq</code> (the equal vote, which keeps playing in the race as
+            <strong>Głosowanie równe</strong>, <code>vote</code>, as a benchmark),
+            <code>votes</code> and the equal-vote counts. The weighted vote itself plays as
+            <strong>Głosowanie ważone</strong> (<code>wvote</code>), live from 2026-12-14.
+            The pipeline builds the weight schedule from the same replay as the dashboard
+            (<code>live/race_lookback.py</code>); if that fails, the headline falls back to
+            the equal vote and the run logs a <code>vote_weights:</code> warning. The hero
+            shows the score, the equal vote's tally and a table of weights with each
+            strategy's stance (<code>DATA.race.voteWeights</code>).
+          </p>
+          <p>
+            Honest numbers, "od początku" replay 23.08–14.12.2026 after fees, with the other
+            changes of that day (1% trend band, no hybrid, relative skew): weighted vote
+            +32.0% (11 trades, worst drawdown −17.7%), equal vote +19.3% (14 trades, −22.0%),
+            trend alone +21.4%, ETH −39.5%. First half of the history −2.4% vs −6.2%, second
+            half +35.5% vs +27.6%; since 14.11 both +21.8% (no trade). For comparison, the
+            previous headline (equal vote with the hybrid, no band) replays at +35.9% with 43
+            trades — the new package trades far less but is not better on this history. The
+            weights favour the stablecoin strategies, which are the best performers on one
+            mostly falling market; the 20% / 40% limits are what stops them from deciding
+            alone. The live race decides.
+          </p>
+        </div>
+        <div class="callout">
+          <span class="label">2026-11-14 → 2026-12-14 (after roadmap steps 6–7): a vote of all race strategies</span>
           <p>
             The project owner asked for the headline to be a combined indicator of all
             strategies, replacing the single rule below. Every new candle now carries
@@ -945,6 +1002,33 @@ composite_final         = blend(composite_spot_combined, composite_perp, weight=
           <strong>Trend w spokojnym rynku</strong> and <strong>Skew opcji</strong> (see
           <a href="#options">ETH options</a>) — fifteen entrants, plus the vote of all of them
           (the headline signal) as the sixteenth.
+        </p>
+        <p>
+          Changes of 2026-12-14 (project owner's decisions after a month of the race).
+          <strong>Trend band ±1%</strong> (<code>strategies.TREND_BAND_PCT</code>,
+          <code>banded_trend()</code>): the 14-day trend changes direction only when the
+          price is more than 1% above (LONG) or below (SHORT) its average; inside the band it
+          keeps its previous direction. It applies to the ETH trend everywhere it is used
+          (Trend 14 dni and every strategy built on it) and to the BTC and ETH/BTC trends
+          (<code>market.SeriesTrend</code>). Reason: 40 of the trend's 52 trades lasted less
+          than a day and together lost about 25 points in fees and whipsaws; with the band it
+          made 11 trades for the same result (+21.4% vs +21.3%). The 1% was chosen up front —
+          2% was clearly worse, so the result is sensitive to the value. <strong>Hybryda</strong>
+          was removed (−47% from the beginning; in a sideways market it followed the wallet
+          engine, which loses there); its book is dropped from the live race on the first run.
+          <strong>Skew opcji</strong> uses a relative threshold — see
+          <a href="#options">ETH options</a>. And the headline became the weighted vote
+          (<code>wvote</code>), with the equal vote (<code>vote</code>) kept as a benchmark.
+        </p>
+        <p>
+          The "od początku" replay (<code>live/race_lookback.py</code>, used by both
+          <code>build_site.py</code> and the pipeline) recomputes every strategy's signals
+          from prices and stored candle fields with the current rules — the banded trend,
+          BTC trends from the stored Hyperliquid history, trend + OI / stablecoins / calm
+          from <code>oiChange24h</code>, <code>stablesChange7dUsd</code>, <code>dvol</code>
+          and <code>dvolSma14</code>, the skew against its rolling median — so a rule change
+          covers Hydra's whole history rather than starting on the day it was made. Live
+          signals already written to candles are never rewritten.
         </p>
         <p>
           The <em>live</em> view (<code>data/race_state.json</code>, advanced by
@@ -1232,9 +1316,14 @@ composite_final         = blend(composite_spot_combined, composite_perp, weight=
           (the same 14-day rule as the trend, applied to DVOL), <code>signalTrendCalm</code>
           (the 14-day trend's direction only while DVOL is at or below its own 14-day average;
           out of the market while expected volatility is jumping), <code>optPutCallOi</code>,
-          <code>optSkew</code> and <code>signalOptSkew</code> (SHORT when the skew is above +1
-          vol point, LONG below −1, otherwise out — following the options market's
-          positioning). A snapshot is used for at most 3 hours. Race entrants:
+          <code>optSkew</code>, <code>optSkewMedian30d</code> and <code>signalOptSkew</code>.
+          Until 2026-12-14 the skew signal used a fixed threshold (SHORT above +1 vol point,
+          LONG below −1); since 14.11 the skew was always positive (3–18 points — puts are
+          normally dearer), so it sat in SHORT and never traded. Since 2026-12-14 the
+          threshold is relative: SHORT when the skew is more than 1 point above its own
+          median of the last 30 days of snapshots, LONG when more than 1 point below it,
+          otherwise out; with less than 20 days of snapshots there is no signal (the
+          strategy keeps its position). A snapshot is used for at most 3 hours. Race entrants:
           <strong>Trend w spokojnym rynku</strong> (with history from the start) and
           <strong>Skew opcji</strong> (forward only). Thresholds were fixed in advance. If
           Deribit is unreachable — including from GitHub's runners — the run carries on with
@@ -1589,7 +1678,9 @@ composite_final         = blend(composite_spot_combined, composite_perp, weight=
           "reguły". The owner chose not to set up an API account (2026-11-24), so in practice
           the archive uses the rule-based assessment of <code>live/report_rules.py</code>:
           up to twelve factors each vote up or down with a weight fixed in advance (14-day
-          average and its slope, 30-day change, 50/100-day averages, the strategy vote, RSI,
+          average and its slope, 30-day change, 50/100-day averages, the strategy vote — since
+          2026-12-14 the weighted vote's score with the same ±0.10 threshold, before that the
+          equal vote's tally — RSI,
           stretch from the average, funding, aggressors, stablecoins, wallets with timing,
           option skew), separately for 7 days (trend, flows) and 24 hours (stretch and
           positioning weigh more); the weighted balance (−1…+1) gives the call ("bok" below
@@ -2178,7 +2269,8 @@ composite_final         = blend(composite_spot_combined, composite_perp, weight=
   wallets.py                wallet P&amp;L + GOOD/BAD/NEUTRAL classification
   scoring.py                windowed aggregation, EMA, composite score, LONG/SHORT
   regime.py                 BULL/BEAR/NEUTRAL state machine + events
-  strategies.py              14-day trend signal, price glitch guard, paper-trading race
+  strategies.py              14-day trend signal (±1% band), price glitch guard, paper-trading race, equal vote
+  vote_weights.py            weighted vote: weights from results, 20% / 40% limits, score, hysteresis
   regime_backtest.py        out-of-sample backtesting for the regime model
   data_sources/
     pools.py                 verified pool addresses (mainnet + Base)
@@ -2198,6 +2290,7 @@ live/                      the automated, incremental pipeline
   perp_flow.py               Hyperliquid aggressors, OI-with-price state, forced-close proxy
   stables.py                 stablecoin supply history + per-candle inflow/outflow fields
   options.py                 DVOL / option snapshot history + per-candle options fields
+  race_lookback.py           "od początku" replay of all strategies + both votes (site and pipeline)
   build_site.py               renders site/index.html from template.html
   report_card.py             daily / weekly PNG report card for the scheduled reports
   market_analysis.py         multi-period market statistics + settling logged forecasts

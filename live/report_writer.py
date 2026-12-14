@@ -142,8 +142,8 @@ def build_entry(s: dict, stats: dict, analysis: dict, mode: str, source: str, no
     ch = e.get("change_pct") or {}
     der, op, sb, wl = (stats.get(k) or {} for k in ("derivs", "options", "stables", "wallets"))
     rows = (s.get("race") or {}).get("rows") or []
-    race = {r["key"]: round(r["result"], 2) for r in rows if r["key"] in ("vote", "eth", "pullback", "trend14")}
-    best = max((r for r in rows if r["key"] not in ("vote", "eth")), key=lambda r: r["result"], default=None)
+    race = {r["key"]: round(r["result"], 2) for r in rows if r["key"] in ("wvote", "vote", "eth", "pullback", "trend14")}
+    best = max((r for r in rows if r["key"] not in ("wvote", "vote", "eth")), key=lambda r: r["result"], default=None)
     return {
         "id": f"{loc.strftime('%Y-%m-%d')}-{mode}",
         "type": mode,
@@ -155,6 +155,8 @@ def build_entry(s: dict, stats: dict, analysis: dict, mode: str, source: str, no
         "signalEntry": sig.get("entryPrice"),
         "signalPnl": ma._r(sig.get("pnlPct")),
         "votes": (s.get("votes") or {}).get("now"),
+        # od 14.12.2026: wynik głosowania ważonego (−1…+1)
+        "voteScore": (stats.get("signal") or {}).get("vote_score"),
         **{k: analysis.get(k) for k in ("stage", "title", "text", "f24", "f7", "conf", "track")},
         # ocena z reguł: bilans czynników (−1…+1) i same czynniki
         **({k: analysis[k] for k in ("score24", "score7", "factors") if k in analysis}),

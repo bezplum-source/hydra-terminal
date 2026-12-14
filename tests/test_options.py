@@ -113,8 +113,39 @@ def test_trend_calm_follows_trend_only_when_dvol_not_above_its_average():
 def test_skew_signal_and_snapshot_only_near_its_time():
     lk = op.OptionsLookup(_history([60.0] * 10, snap_skew=4.0))
     f = op.features_at(lk, NOW_MS / 1000 + 600, "LONG")
-    assert f["optSkew"] == 4.0 and f["signalOptSkew"] == "SHORT" and f["optPutCallOi"] == 1.1
+    # jedna migawka = za krotka historia na mediane z 30 dni -> brak sygnalu
+    assert f["optSkew"] == 4.0 and f["signalOptSkew"] is None and f["optPutCallOi"] == 1.1
+    assert f["optSkewMedian30d"] is None
     assert op.features_at(lk, NOW_MS / 1000 - 600, "LONG")["optSkew"] is None  # przed migawką
     assert op.features_at(lk, NOW_MS / 1000 + 4 * 3600, "LONG")["optSkew"] is None  # za stara
-    assert op.skew_signal(-3.0) == "LONG" and op.skew_signal(0.5) == "HOLD" and op.skew_signal(None) is None
+    assert op.skew_signal(-3.0, 0.0) == "LONG" and op.skew_signal(0.5, 0.0) == "HOLD"
+    assert op.skew_signal(None, 1.0) is None and op.skew_signal(3.0, None) is None
     assert op.features_at(None, NOW_MS / 1000, "LONG") == op.empty_features()
+
+
+def _skew_history(skews, every_h=6):
+    n = len(skews)
+    snaps = [{"t": NOW_MS - (n - 1 - i) * every_h * H, "pcOi": 1.0, "skew": v} for i, v in enumerate(skews)]
+    return {"dvol": [[NOW_MS, 60.0]], "snapshots": snaps}
+
+
+def test_skew_signal_is_relative_to_its_30_day_median():
+    # 25 dni migawek co 6 h ze skew ~8 (puty zawsze drozsze - stary prog dawal wieczny SHORT)
+    base = [8.0 + (0.5 if i % 2 else -0.5) for i in range(25 * 4)]
+    ts = NOW_MS / 1000
+    hi = op.features_at(op.OptionsLookup(_skew_history(base[:-1] + [10.0])), ts, "LONG")
+    assert 7.5 <= hi["optSkewMedian30d"] <= 8.5 and hi["signalOptSkew"] == "SHORT"
+    mid = op.features_at(op.OptionsLookup(_skew_history(base[:-1] + [8.6])), ts, "LONG")
+    assert mid["signalOptSkew"] == "HOLD"
+    lo = op.features_at(op.OptionsLookup(_skew_history(base[:-1] + [6.0])), ts, "LONG")
+    assert lo["signalOptSkew"] == "LONG"
+    # tylko 15 dni migawek -> brak sygnalu
+    young = op.features_at(op.OptionsLookup(_skew_history(base[-60:-1] + [12.0])), ts, "LONG")
+    assert young["optSkewMedian30d"] is None and young["signalOptSkew"] is None
+
+
+def test_skew_median_uses_only_the_last_30_days():
+    times = [float(d * 86400) for d in range(60)]
+    skews = [100.0] * 30 + [5.0] * 30
+    assert op.skew_median(times, skews, times[-1]) == 5.0
+    assert op.skew_median(times, skews, times[10]) is None  # za krotko

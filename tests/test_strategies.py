@@ -171,10 +171,30 @@ def test_price_flags_and_replay_ignore_glitch_candle():
 def test_trend_series_ignores_glitch_price():
     candles = [{"ts": T0 + i * H, "price": 2000.0 + i * 0.01} for i in range(24 * 14)]
     candles.append({"ts": T0 + 24 * 14 * H, "price": 2600.0})  # błąd odczytu
-    candles.append({"ts": T0 + (24 * 14 + 1) * H, "price": 1990.0})
+    candles.append({"ts": T0 + (24 * 14 + 1) * H, "price": 1950.0})  # >1% pod srednia
     out = s.trend_series(candles)
     assert out[-2] == out[-3]  # błędna świeca dziedziczy poprzedni sygnał zamiast skakać na LONG
     assert out[-1] == "SHORT"
+
+
+def test_banded_trend_keeps_direction_inside_band():
+    assert s.banded_trend("HOLD", None) == "HOLD"
+    assert s.banded_trend("HOLD", 0.5) == "HOLD"
+    assert s.banded_trend("HOLD", 1.2) == "LONG"
+    assert s.banded_trend("LONG", 0.3) == "LONG"
+    assert s.banded_trend("LONG", -0.9) == "LONG"
+    assert s.banded_trend("LONG", -1.1) == "SHORT"
+    assert s.banded_trend("SHORT", 0.99) == "SHORT"
+    assert s.banded_trend("SHORT", None) == "HOLD"
+
+
+def test_trend_series_does_not_flip_on_small_cross():
+    candles = [{"ts": T0 + i * H, "price": 2000.0} for i in range(24 * 14)]
+    candles.append({"ts": T0 + 24 * 14 * H, "price": 2050.0})  # +2.5% -> LONG
+    candles.append({"ts": T0 + (24 * 14 + 1) * H, "price": 1995.0})  # pod srednia, ale <1%
+    candles.append({"ts": T0 + (24 * 14 + 2) * H, "price": 1960.0})  # -2% -> SHORT
+    out = s.trend_series(candles)
+    assert out[-3:] == ["LONG", "LONG", "SHORT"]
 
 
 # ---------- etap 3: czystość ruchu, hybryda, wejście z portfelami ----------

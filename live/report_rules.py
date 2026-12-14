@@ -38,6 +38,11 @@ def _sgn(v, dead=0.0):
     return 1 if v > dead else -1 if v < -dead else 0
 
 
+def _num(v, nd=2):
+    """Liczba ze znakiem po polsku: +0,12 / −0,20."""
+    return ("+" if v >= 0 else "−") + f"{abs(v):.{nd}f}".replace(".", ",")
+
+
 def _p(v, nd=1, plus=True):
     if v is None:
         return "–"
@@ -80,7 +85,12 @@ def factors(st: dict) -> list[dict]:
         add("longterm", "średnie 50 i 100 dni", lt, 0.5, 0.0,
             f"cena {'nad' if lt > 0 else 'pod' if lt < 0 else 'między'} średnimi 50 i 100 dni")
     v = (sig.get("votes") or {}).get("teraz")
-    if v and (v["LONG"] + v["SHORT"]):
+    vs = sig.get("vote_score")
+    if vs is not None:
+        # od 14.12.2026: główny sygnał to głosowanie ważone wynikami strategii
+        add("vote", "głosowanie ważone strategii", _sgn(vs, 0.10), 1.0, 0.5,
+            f"głosowanie ważone {_num(vs)} (LONG powyżej +0,10, SHORT poniżej −0,10)")
+    elif v and (v["LONG"] + v["SHORT"]):
         bal = (v["LONG"] - v["SHORT"]) / (v["LONG"] + v["SHORT"] + v["HOLD"])
         add("vote", "głosowanie strategii", _sgn(bal, 0.15), 1.0, 0.5,
             f"głosowanie {v['SHORT']} SHORT / {v['LONG']} LONG / {v['HOLD']} neutr.")

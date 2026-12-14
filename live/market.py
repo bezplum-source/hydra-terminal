@@ -87,10 +87,13 @@ class SeriesTrend:
         self.sig: list[str] = []
         self.sma: list[float | None] = []
         self.dist: list[float | None] = []
+        last = strat.HOLD
         for ts, val in zip(self.t, self.v):
             win.add(int(ts), val)
             s, m, d = win.signal_at(int(ts), val)
-            self.sig.append(s)
+            # 14.12.2026: to samo pasmo +-1% co trend ETH (strat.banded_trend)
+            last = strat.banded_trend(last, d) if m is not None else strat.HOLD
+            self.sig.append(last)
             self.sma.append(m)
             self.dist.append(d)
 

@@ -134,6 +134,28 @@ class TrendWindow:
         return HOLD, sma, dist
 
 
+# Pasmo wokol sredniej 14 dni (decyzja Jakuba 14.12.2026, "Ok, zmien"): trend
+# zmienia kierunek dopiero, gdy cena odejdzie od sredniej o wiecej niz 1%;
+# w pasmie zostaje dotychczasowy kierunek. Analiza 14.12: bez pasma 40 z 52
+# transakcji "Trendu 14 dni" trwalo krocej niz dobe (razem -24,9 pkt), z
+# pasmem 1% - 11 transakcji przy tym samym wyniku. Wartosc ustalona z gory,
+# nie dopasowywana (pasmo 2% dawalo wyraznie gorzej - wynik czuly na prog).
+TREND_BAND_PCT = 1.0
+
+
+def banded_trend(prev: str | None, dist_pct: float | None, band: float = TREND_BAND_PCT) -> str:
+    """Kierunek trendu z pasmem: LONG powyzej sredniej + band %, SHORT ponizej
+    sredniej - band %, w pasmie poprzedni kierunek (na starcie HOLD). Brak
+    sredniej (za malo historii) = HOLD."""
+    if dist_pct is None:
+        return HOLD
+    if dist_pct > band:
+        return LONG
+    if dist_pct < -band:
+        return SHORT
+    return prev if prev in (LONG, SHORT) else HOLD
+
+
 def trend_series(candles: Iterable[dict], days: float = TREND_DAYS) -> list[str]:
     """Trend signal for every candle (HOLD where it cannot be computed).
 
@@ -152,7 +174,7 @@ def trend_series(candles: Iterable[dict], days: float = TREND_DAYS) -> list[str]
             out.append(last)
             continue
         win.add(ts, price)
-        last = win.signal_at(ts, price)[0]
+        last = banded_trend(last, win.signal_at(ts, price)[2])
         out.append(last)
     return out
 
@@ -429,7 +451,7 @@ def mode_series(candles: list[dict]) -> list[tuple[float | None, str | None]]:
 
 # Kto NIE glosuje: "eth" (kup i trzymaj - punkt odniesienia, zawsze LONG) i
 # samo glosowanie.
-VOTE_EXCLUDED = ("eth", "vote")
+VOTE_EXCLUDED = ("eth", "vote", "wvote")
 
 
 class VoteBook:
