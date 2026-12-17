@@ -807,3 +807,20 @@ def test_race_view_has_entry_price_and_open_since_timestamp():
     flat = _strat.new_race(["x"], start_block=1, start_time="t0", start_ts=_LB, start_price=100.0)
     _strat.race_step(flat, {"block": 5, "price": 100.0, "time": "t", "ts": _LB}, {"x": "HOLD"})
     assert bs._race_view(flat)["x"]["openSinceTs"] is None
+
+
+def test_race_view_has_open_position_result_next_to_total():
+    # 17.12.2026: kolumna "Pozycja teraz" - wynik samej otwartej pozycji
+    race = _strat.new_race(["stables7"], start_block=1, start_time="t0", start_ts=_LB, start_price=100.0)
+    prices = [100.0, 80.0, 80.0, 76.0]
+    sigs = ["SHORT", "LONG", "LONG", "LONG"]
+    for i, (p, sg) in enumerate(zip(prices, sigs)):
+        _strat.race_step(race, {"block": 1 + i, "price": p, "time": f"t{i}", "ts": _LB + i * 3600}, {"stables7": sg})
+    v = bs._race_view(race)["stables7"]
+    assert v["position"] == "LONG" and v["openPct"] == -5.0  # 80 -> 76
+    assert v["resultPct"] > 10  # zysk z SHORT-u 100 -> 80 zostaje w wyniku lacznym
+
+
+def test_template_has_open_position_column():
+    html = bs.TEMPLATE_PATH.read_text(encoding="utf-8")
+    assert "<th>Pozycja teraz</th>" in html and 'id="rcResHead"' in html and "s.openPct" in html

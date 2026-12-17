@@ -1008,7 +1008,7 @@
   .rc-switch { display: inline-flex; gap: 6px; flex-wrap: wrap; }
   .rc-note { font-size: 12.5px; color: var(--text-secondary); line-height: 1.55; margin: 0 0 14px; max-width: 75ch; }
   .rc-table-wrap { overflow-x: auto; margin-bottom: 16px; }
-  .rc-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
+  .rc-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 860px; }
   .rc-table th { text-align: left; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); font-weight: 500; padding: 0 10px 8px 0; border-bottom: 1px solid var(--border); }
   .rc-table td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--border); color: var(--text-secondary); vertical-align: middle; }
   .rc-table td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-primary); white-space: nowrap; }
@@ -1177,7 +1177,7 @@
     <div id="rcBody">
       <div class="rc-table-wrap">
         <table class="rc-table">
-          <thead><tr><th>Strategia</th><th>Teraz</th><th>Cena wejścia</th><th>Czas</th><th>Wynik</th><th>Transakcje</th><th>Wygrane</th><th>Najgorszy spadek</th></tr></thead>
+          <thead><tr><th>Strategia</th><th>Teraz</th><th>Cena wejścia</th><th>Czas</th><th>Pozycja teraz</th><th id="rcResHead">Wynik</th><th>Transakcje</th><th>Wygrane</th><th>Najgorszy spadek</th></tr></thead>
           <tbody id="rcRows"></tbody>
         </table>
       </div>
@@ -2693,6 +2693,9 @@ function renderRaceCard() {
     note.textContent = 'Te same zasady odegrane na całej historii Hydry, od pierwszej świecy (' + (lookback.fromTime || '-') +
       '). Orientacyjnie: na tej historii wybieraliśmy strategie, więc nie jest to dowód, że będą działać dalej — to sprawdza widok „Na żywo”.';
   }
+  // "Wynik" = łączny kapitał od startu widoku (na żywo: od startu wyścigu)
+  const fromTime = rcView === 'live' ? (live.start && live.start.time) : lookback.fromTime;
+  document.getElementById('rcResHead').textContent = fromTime ? 'Wynik od ' + fromTime.slice(0, 5) : 'Wynik';
   const rows = RC_STRATS.filter((d) => view.strategies[d.key]).map((d) => {
     const s = view.strategies[d.key];
     const posCls = s.position === 'LONG' ? 'long' : s.position === 'SHORT' ? 'short' : 'hold';
@@ -2705,7 +2708,11 @@ function renderRaceCard() {
       '<td><span class="rc-pos ' + posCls + '">' + signalLabel(s.position) + '</span></td>' +
       // cena wejścia i czas trwania bieżącej pozycji (neutralny = brak pozycji)
       '<td class="num"' + (s.openSince ? ' title="wejście ' + s.openSince + '"' : '') + '>' + (s.position !== 'HOLD' && s.openEntryPrice ? fmtUsd(s.openEntryPrice) : '–') + '</td>' +
-      '<td class="num"' + (s.openSince ? ' title="od ' + s.openSince + '"' : '') + '>' + (s.position !== 'HOLD' ? rcDuration(s.openSinceTs) : '–') + '</td>' + res +
+      '<td class="num"' + (s.openSince ? ' title="od ' + s.openSince + '"' : '') + '>' + (s.position !== 'HOLD' ? rcDuration(s.openSinceTs) : '–') + '</td>' +
+      // od 17.12.2026 (prośba Jakuba): wynik samej otwartej pozycji, obok wyniku łącznego
+      (s.position !== 'HOLD' && s.openPct != null
+        ? '<td class="num ' + (s.openPct > 0 ? 'rc-good' : s.openPct < 0 ? 'rc-bad' : '') + '" title="zmiana ceny od wejścia w kierunku pozycji, bez prowizji">' + rcPct(s.openPct) + '</td>'
+        : '<td class="num">–</td>') + res +
       '<td class="num">' + (isEth ? '–' : s.trades) + '</td>' +
       '<td class="num">' + (isEth || !s.trades ? '–' : s.wins + ' (' + Math.round((100 * s.wins) / s.trades) + '%)') + '</td>' +
       '<td class="num">' + rcPct(s.maxDrawdownPct) + '</td></tr>';
@@ -2715,7 +2722,7 @@ function renderRaceCard() {
     color: d.color, dash: d.dash, short: RC_SHORT[d.key] || d.key,
     points: view.strategies[d.key].curve,
   })));
-  document.getElementById('rcFoot').textContent = 'Prowizja ' + fee + '% za każde wejście i wyjście. Wynik bez dźwigni, cały kapitał w jednej pozycji. Najgorszy spadek = największa strata od szczytu kapitału.';
+  document.getElementById('rcFoot').textContent = 'Prowizja ' + fee + '% za każde wejście i wyjście. Wynik bez dźwigni, cały kapitał w jednej pozycji, łącznie ze wszystkimi zamkniętymi transakcjami; „Pozycja teraz” to sama otwarta pozycja. Najgorszy spadek = największa strata od szczytu kapitału.';
 }
 document.querySelectorAll('#rcSwitch .range-btn').forEach((b) => {
   b.addEventListener('click', () => { if (!b.disabled) { rcView = b.dataset.rc; renderRaceCard(); } });
