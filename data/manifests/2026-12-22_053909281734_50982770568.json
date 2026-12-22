@@ -1,33 +1,33 @@
 {
-  "run_id": "50727534631",
+  "run_id": "50982770568",
   "trigger": "workflow_run",
-  "commit_sha": "c5369f49776fe41e2354203da422417a69b65295",
-  "started_at_utc": "2026-12-21T04:22:23.919330+00:00",
-  "finished_at_utc": "2026-12-21T04:24:18.496482+00:00",
-  "duration_s": 114.6,
+  "commit_sha": "2d358b877622c9bfd657da737ece4acca993fb33",
+  "started_at_utc": "2026-12-22T05:39:09.281734+00:00",
+  "finished_at_utc": "2026-12-22T05:41:10.282044+00:00",
+  "duration_s": 121.0,
   "mainnet": {
     "enabled": true,
-    "from_block": 26676088,
-    "to_block": 26676343,
-    "new_trades": 761,
+    "from_block": 26683648,
+    "to_block": 26683906,
+    "new_trades": 781,
     "capped": false
   },
   "base": {
     "enabled": true,
-    "from_block": 73177266,
-    "to_block": 73181265,
+    "from_block": 73632328,
+    "to_block": 73636327,
     "new_trades": 0,
     "capped": true,
     "fast_forward": {
-      "from_block": 73166148,
-      "to_block": 73177265,
-      "skipped_blocks": 11118,
-      "lag_blocks_before": 17118
+      "from_block": 73620967,
+      "to_block": 73632327,
+      "skipped_blocks": 11361,
+      "lag_blocks_before": 17361
     }
   },
   "hyperliquid": {
     "enabled": true,
-    "new_trades": 3440
+    "new_trades": 10067
   },
   "config_snapshot": {
     "base_max_new_blocks_per_run": 4000,
@@ -40,26 +40,26 @@
     "market_backfill_days": 200
   },
   "warnings": [
-    "base: przeskok zaleglosci - pominieto bloki 73166148-73177265 (11118 blokow)"
+    "base: przeskok zaleglosci - pominieto bloki 73620967-73632327 (11361 blokow)"
   ],
   "lake_objects": [
     {
       "source": "hyperliquid",
-      "key": "trades/source=hyperliquid/date=2026-12-21/part-50727534631.parquet",
-      "rows": 3440
+      "key": "trades/source=hyperliquid/date=2026-12-22/part-50982770568.parquet",
+      "rows": 10067
     },
     {
       "source": "uniswap_mainnet",
-      "key": "trades/source=uniswap_mainnet/date=2026-12-21/part-50727534631.parquet",
-      "rows": 761
+      "key": "trades/source=uniswap_mainnet/date=2026-12-22/part-50982770568.parquet",
+      "rows": 781
     }
   ],
   "derivs": {
     "enabled": true,
     "funding_new": 1,
-    "funding_total": 3765,
+    "funding_total": 3790,
     "snapshot_added": true,
-    "snapshot_total": 1096,
+    "snapshot_total": 1126,
     "errors": [],
     "candles_filled": 0
   },
@@ -78,10 +78,10 @@
   "stables": {
     "enabled": true,
     "errors": [],
-    "new": 2910,
+    "new": 2911,
     "total": 400,
     "last": {
-      "change7d_pct": -0.52,
+      "change7d_pct": -0.481,
       "signal": "SHORT"
     }
   },
@@ -91,11 +91,11 @@
     "dvol_new": 1,
     "snapshot_added": true,
     "dvol_total": 5279,
-    "snapshot_total": 1005,
+    "snapshot_total": 1034,
     "last": {
-      "dvol": 74.41,
-      "skew": 4.3,
-      "put_call_oi": 0.553
+      "dvol": 72.52,
+      "skew": 4.67,
+      "put_call_oi": 0.544
     }
   },
   "ts_repair": {
@@ -106,32 +106,32 @@
   },
   "market_fill": 0,
   "perp_flow": {
-    "taker_imbalance_24h": -0.0987,
+    "taker_imbalance_24h": -0.067,
     "oi_price_state": "LONG_EXIT",
     "forced_close": null
   },
   "wallet_timing": {
-    "skilled": 303,
-    "skilled_net7d": 1985.54,
-    "unskilled_net7d": -5343.05
+    "skilled": 305,
+    "skilled_net7d": 2006.74,
+    "unskilled_net7d": -5111.62
   },
   "trend_fill": 0,
   "race": {
-    "trend14": 14.12,
-    "hydra": 0.24,
-    "eth": -20.93,
-    "btc14": 8.08,
+    "trend14": 12.87,
+    "hydra": -0.95,
+    "eth": -21.79,
+    "btc14": 9.19,
     "ethbtc14": 11.37,
-    "pullback": 11.27,
-    "skilled7": -8.36,
-    "antiweak7": -8.62,
-    "taker24": -16.34,
+    "pullback": 10.05,
+    "skilled7": -9.36,
+    "antiweak7": -9.62,
+    "taker24": -15.48,
     "trendoi": 16.88,
-    "stables7": 21.82,
+    "stables7": 23.07,
     "trendstables": 18.66,
-    "trendcalm": 7.47,
-    "optskew": 24.92,
-    "vote": 12.54,
-    "wvote": -9.58
+    "trendcalm": 5.96,
+    "optskew": 23.56,
+    "vote": 11.31,
+    "wvote": -10.57
   }
 }
