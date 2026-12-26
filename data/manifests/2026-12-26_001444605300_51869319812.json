@@ -1,33 +1,33 @@
 {
-  "run_id": "51707419830",
+  "run_id": "51869319812",
   "trigger": "workflow_run",
-  "commit_sha": "473ebb81c5590a9f5889f2a7606187ec9b744d5d",
-  "started_at_utc": "2026-12-25T02:12:51.708973+00:00",
-  "finished_at_utc": "2026-12-25T02:15:36.730415+00:00",
-  "duration_s": 165.0,
+  "commit_sha": "15b9a39942d892717d305e1865f2dc98cf6653ca",
+  "started_at_utc": "2026-12-26T00:14:44.605300+00:00",
+  "finished_at_utc": "2026-12-26T00:16:29.761871+00:00",
+  "duration_s": 105.2,
   "mainnet": {
     "enabled": true,
-    "from_block": 26704033,
-    "to_block": 26704329,
-    "new_trades": 885,
+    "from_block": 26710772,
+    "to_block": 26710884,
+    "new_trades": 447,
     "capped": false
   },
   "base": {
     "enabled": true,
-    "from_block": 74866621,
-    "to_block": 74870620,
-    "new_trades": 166,
+    "from_block": 75262916,
+    "to_block": 75266915,
+    "new_trades": 29,
     "capped": true,
     "fast_forward": {
-      "from_block": 74852638,
-      "to_block": 74866620,
-      "skipped_blocks": 13983,
-      "lag_blocks_before": 19983
+      "from_block": 75256484,
+      "to_block": 75262915,
+      "skipped_blocks": 6432,
+      "lag_blocks_before": 12432
     }
   },
   "hyperliquid": {
     "enabled": true,
-    "new_trades": 2822
+    "new_trades": 2886
   },
   "config_snapshot": {
     "base_max_new_blocks_per_run": 4000,
@@ -40,31 +40,31 @@
     "market_backfill_days": 200
   },
   "warnings": [
-    "base: przeskok zaleglosci - pominieto bloki 74852638-74866620 (13983 blokow)"
+    "base: przeskok zaleglosci - pominieto bloki 75256484-75262915 (6432 blokow)"
   ],
   "lake_objects": [
     {
       "source": "hyperliquid",
-      "key": "trades/source=hyperliquid/date=2026-12-25/part-51707419830.parquet",
-      "rows": 2822
+      "key": "trades/source=hyperliquid/date=2026-12-26/part-51869319812.parquet",
+      "rows": 2886
     },
     {
       "source": "uniswap_mainnet",
-      "key": "trades/source=uniswap_mainnet/date=2026-12-25/part-51707419830.parquet",
-      "rows": 885
+      "key": "trades/source=uniswap_mainnet/date=2026-12-26/part-51869319812.parquet",
+      "rows": 447
     },
     {
       "source": "base",
-      "key": "trades/source=base/date=2026-12-25/part-51707419830.parquet",
-      "rows": 166
+      "key": "trades/source=base/date=2026-12-26/part-51869319812.parquet",
+      "rows": 29
     }
   ],
   "derivs": {
     "enabled": true,
     "funding_new": 1,
-    "funding_total": 3859,
+    "funding_total": 3881,
     "snapshot_added": true,
-    "snapshot_total": 1214,
+    "snapshot_total": 1243,
     "errors": [],
     "candles_filled": 0
   },
@@ -84,7 +84,7 @@
     "enabled": true,
     "errors": [],
     "new": 2914,
-    "total": 400,
+    "total": 399,
     "last": {
       "change7d_pct": -0.575,
       "signal": "SHORT"
@@ -96,11 +96,11 @@
     "dvol_new": 1,
     "snapshot_added": true,
     "dvol_total": 5279,
-    "snapshot_total": 1114,
+    "snapshot_total": 1140,
     "last": {
-      "dvol": 71.67,
-      "skew": 5.11,
-      "put_call_oi": 0.58
+      "dvol": 67.68,
+      "skew": 4.51,
+      "put_call_oi": 0.769
     }
   },
   "ts_repair": {
@@ -111,32 +111,32 @@
   },
   "market_fill": 0,
   "perp_flow": {
-    "taker_imbalance_24h": 0.0293,
-    "oi_price_state": "NEW_LONGS",
+    "taker_imbalance_24h": -0.0067,
+    "oi_price_state": "SHORT_COVER",
     "forced_close": null
   },
   "wallet_timing": {
-    "skilled": 309,
-    "skilled_net7d": 3216.04,
-    "unskilled_net7d": -2390.62
+    "skilled": 299,
+    "skilled_net7d": 217.0,
+    "unskilled_net7d": -1300.94
   },
   "trend_fill": 0,
   "race": {
-    "trend14": 18.9,
-    "hydra": -3.47,
-    "eth": -17.61,
-    "btc14": 9.77,
-    "ethbtc14": 14.71,
-    "pullback": 15.93,
-    "skilled7": -4.52,
-    "antiweak7": -4.79,
-    "taker24": -17.56,
-    "trendoi": 16.56,
-    "stables7": 16.38,
+    "trend14": 20.52,
+    "hydra": -4.85,
+    "eth": -16.49,
+    "btc14": 11.26,
+    "ethbtc14": 16.27,
+    "pullback": 17.5,
+    "skilled7": -3.22,
+    "antiweak7": -3.5,
+    "taker24": -20.5,
+    "trendoi": 17.68,
+    "stables7": 14.72,
     "trendstables": 18.66,
-    "trendcalm": 11.62,
-    "optskew": 30.16,
-    "vote": 17.25,
-    "wvote": -5.79
+    "trendcalm": 13.14,
+    "optskew": 31.93,
+    "vote": 18.85,
+    "wvote": -4.51
   }
 }
