@@ -1,16 +1,16 @@
 {
-  "good_short": 0.19771628612080874,
-  "good_long": 0.29204510712333787,
-  "bad_short": 0.6241397194903123,
-  "bad_long": 0.6533003631266241,
-  "last_processed_ts_ms": 1798813266715,
+  "good_short": 0.3407936269313721,
+  "good_long": 0.3215567779877375,
+  "bad_short": 0.46591601359131,
+  "bad_long": 0.6001298930598062,
+  "last_processed_ts_ms": 1798816366894,
   "last_perp_snapshot_lt": {
-    "composite": -0.6070510613711467,
+    "composite": -0.2644089441959723,
     "is_mature": true,
-    "classified": 15582,
-    "good_buyers": 4,
-    "good_sellers": 19,
-    "bad_buyers": 5,
-    "bad_sellers": 4
+    "classified": 15572,
+    "good_buyers": 15,
+    "good_sellers": 16,
+    "bad_buyers": 4,
+    "bad_sellers": 9
   }
 }
